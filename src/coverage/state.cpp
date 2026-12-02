@@ -113,9 +113,15 @@ CoverageState::CoverageState(uint32_t generation, ExprEngine &expr, const Patter
             if (std::none_of(bin.program.transitions.begin(), bin.program.transitions.end(),
                 [&](const auto &transition) { return transition.trigger && transition.terminal_id == terminal; }))
                 throw std::invalid_argument("unknown FSM terminal");
-        if (!pattern) for (const auto &step : bin.program.steps)
-            if (step.kind != XSequenceStepKind::Wait && step.kind != XSequenceStepKind::Next)
+        if (!pattern) for (const auto &step : bin.program.steps) {
+            if (step.kind != XSequenceStepKind::Wait && step.kind != XSequenceStepKind::Next &&
+                step.kind != XSequenceStepKind::KmpNext)
                 throw std::invalid_argument("coverage transition requires adjacent steps");
+            // KMP transitions are non-overlapping only; Sequence validation
+            // above already enforces the Wait/KmpNext structure.
+            if (step.kind == XSequenceStepKind::KmpNext && bin.program.overlap)
+                throw std::invalid_argument("KMP coverage transition must not overlap");
+        }
         const auto &dims = points[bin.point_id].dimensions;
         if (bin.dimensions.size() != dims.size()) throw std::invalid_argument("invalid cross tuple");
         for (size_t j = 0; j < dims.size(); ++j) {

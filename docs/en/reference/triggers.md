@@ -40,6 +40,7 @@ XSequenceStep fields are kind, root, minimum, maximum and cycles. Each selected 
 | --- | --- |
 | Wait | root; wait for known true. |
 | Next | root; the step's next sample must be true or restart the attempt. |
+| KmpNext | root, minimum; like Next, but a mismatch retries the same sample at fallback step index minimum. Non-overlap transitions only; minimum is below the step index. |
 | Within | root, minimum, maximum; age starts at 1, completes inside the closed interval and expires past maximum. |
 | Hold | root, cycles; require consecutive known true samples. Interruption clears this step's consecutive count and continues waiting. |
 

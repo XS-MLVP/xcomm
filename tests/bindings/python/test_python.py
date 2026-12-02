@@ -237,8 +237,67 @@ def test_change_callback_contract():
     assert wide_recorder.values and wide_recorder.values[-1] == 0x0123456789ABCDEF, wide_recorder.values
 
 
+def test_kmp_sequence_binding():
+    assert hasattr(xsp, "XSequenceStepKind_KmpNext")
+    step = XSequenceStep()
+    step.minimum = 3
+    assert step.minimum == 3
+
+    signal = XData(8, XData.InOut)
+    clock = XClock(lambda dump: 0)
+    engine = XTriggerEngine(clock)
+    engine.AcquireClock()
+    handle = None
+    try:
+        def eq(value):
+            return engine.ExprNewCompare(
+                ExprOp_EQ, engine.ExprNewSignal(signal), engine.ExprNewConst(value))
+
+        def step_desc(kind, root, minimum=0):
+            item = XSequenceStep()
+            item.kind = kind
+            item.root = root
+            item.minimum = minimum
+            return item
+
+        point = XCoveragePoint()
+        point.signal = signal
+        program = XTriggerProgram()
+        program.kind = XTriggerProgramKind_Sequence
+        program.overlap = False
+        program.steps = XSequenceStepVector([
+            step_desc(XSequenceStepKind_Wait, eq(1)),
+            step_desc(XSequenceStepKind_KmpNext, eq(2), 0),
+            step_desc(XSequenceStepKind_KmpNext, eq(1), 0),
+            step_desc(XSequenceStepKind_KmpNext, eq(2), 1),
+            step_desc(XSequenceStepKind_KmpNext, eq(3), 2),
+        ])
+        bin_desc = XCoverageBin()
+        bin_desc.point_id = 0
+        bin_desc.program = program
+        handle = engine.ArmEdge(XPhase_RisingStable)
+        assert handle.IsValid()
+        engine.AttachCoverage(handle, XCoveragePointVector([point]),
+                              XCoverageBinVector([bin_desc]), -1, -1, True, 1024,
+                              False, 1, True)
+        for sample in (1, 2, 1, 2, 1, 2, 3):
+            signal.value = sample
+            assert len(engine.RunUntil(2).hits) == 0
+        snapshot = engine.CoverageSnapshot(handle)
+        assert snapshot.counters[-1] == 1
+        assert snapshot.diagnostics[7] == 1
+        assert snapshot.diagnostics[8] == 1
+        assert snapshot.diagnostics[9] == 0
+        assert snapshot.diagnostics[13] == 1
+    finally:
+        if handle is not None and handle.IsValid():
+            engine.Disarm(handle)
+        engine.ReleaseClock()
+
+
 if __name__ == "__main__":
     test_xdata()
+    test_kmp_sequence_binding()
     test_change_callback_contract()
     run(test_async())
     run(test_async_event())

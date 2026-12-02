@@ -17,6 +17,7 @@ enum class XSequenceStepKind : uint8_t {
     Within = 1,
     Hold = 2,
     Next = 3,
+    KmpNext = 4,
 };
 
 struct XSequenceStep {

@@ -40,6 +40,7 @@ source_id 是调用方路由事件的整数标识；部分信号入口在 0 时�
 | --- | --- |
 | Wait | root；一直等到条件已知且为真。 |
 | Next | root；下次该步骤的采样必须成立，否则整条尝试从头开始。 |
+| KmpNext | root、minimum；类似 Next，失配时用当前采样回退到索引 minimum 的步骤重试。仅用于非重叠 transition；minimum 小于当前步骤索引。 |
 | Within | root、minimum、maximum；该步骤年龄从 1 计，在闭区间内成立即完成，超过 maximum 超时重置。 |
 | Hold | root、cycles；连续已知为真达到次数；中断清零本步连续计数，再继续等待。 |
 

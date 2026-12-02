@@ -64,7 +64,7 @@ finally:
 
 同一 Pattern point 下，root/steps/transitions/mode/overlap/capacity 等完全一致的程序描述可共享匹配执行，terminal 选择和 bin kind 不影响这份执行共享。共享判断按程序描述的各字段比较。不同 point 或注册的历史不共享。
 
-Value point 的简单 bin 在每个有效采样上判定条件，不套用 Pattern Expr 的 Enter 事件计数。Value 的相邻 transition bin 只允许 Wait/Next；完整 Wait/Within/Hold/FSM 使用 Pattern point。Pattern 不支持 Default bin。
+Value point 的简单 bin 在每个有效采样上判定条件，不套用 Pattern Expr 的 Enter 事件计数。Value 的相邻 transition bin 只允许 Wait/Next/KmpNext；完整 Wait/Within/Hold/FSM 使用 Pattern point。Pattern 不支持 Default bin。
 
 ## 管理 API
 
