@@ -131,3 +131,199 @@ TEST_CASE("Trigger sequence expiry is separate from a failed adjacent step", "[m
     REQUIRE(window.States().empty());
     REQUIRE(next.States().empty());
 }
+
+namespace {
+
+int EqValue(ExprEngine &expr, XData &value, uint64_t expected)
+{
+    return expr.NewCompare(ExprOp::EQ, expr.NewSignal(&value), expr.NewConst(expected));
+}
+
+std::vector<XSequenceStep> KmpSteps(ExprEngine &expr, XData &value,
+                                    const std::vector<uint64_t> &pattern,
+                                    const std::vector<uint64_t> &fallback)
+{
+    std::vector<XSequenceStep> steps;
+    steps.push_back({XSequenceStepKind::Wait, EqValue(expr, value, pattern.front())});
+    for (size_t i = 1; i < pattern.size(); ++i)
+        steps.push_back({XSequenceStepKind::KmpNext, EqValue(expr, value, pattern[i]), fallback[i]});
+    return steps;
+}
+
+struct SampleTotals {
+    size_t started = 0;
+    size_t completed = 0;
+    size_t failed = 0;
+    size_t peak_active = 0;
+};
+
+SampleTotals RunSamples(PatternMatcher &matcher, ExprEngine &expr, XData &value,
+                        const std::vector<unsigned> &samples, bool overlap = false)
+{
+    SampleTotals totals;
+    for (auto sample : samples) {
+        value = sample;
+        const auto update = matcher.Advance(expr, overlap);
+        totals.started += update.started;
+        totals.completed += update.completed;
+        totals.failed += update.failed;
+        if (update.peak_active > totals.peak_active) totals.peak_active = update.peak_active;
+    }
+    return totals;
+}
+
+XTriggerProgram SequenceProgram(std::vector<XSequenceStep> steps, bool overlap)
+{
+    XTriggerProgram program;
+    program.kind = XTriggerProgramKind::Sequence;
+    program.steps = std::move(steps);
+    program.overlap = overlap;
+    return program;
+}
+
+} // namespace
+
+TEST_CASE("KMP sequences fall back to the longest matched border", "[matcher][kmp]") {
+    ExprEngine expr;
+    XData value(8, XData::InOut);
+    {
+        const auto steps = KmpSteps(expr, value, {1, 2, 1, 2, 3}, {0, 0, 0, 1, 2});
+        PatternMatcher matcher({&steps});
+        const auto totals = RunSamples(matcher, expr, value, {1, 2, 1, 2, 1, 2, 3});
+        REQUIRE(totals.started == 1);
+        REQUIRE(totals.completed == 1);
+        REQUIRE(totals.failed == 0);
+        REQUIRE(totals.peak_active == 1);
+        REQUIRE(matcher.States().empty());
+    }
+    {
+        const auto steps = KmpSteps(expr, value, {1, 1, 2}, {0, 0, 1});
+        PatternMatcher matcher({&steps});
+        const auto totals = RunSamples(matcher, expr, value, {1, 1, 1, 2});
+        REQUIRE(totals.started == 1);
+        REQUIRE(totals.completed == 1);
+        REQUIRE(totals.failed == 0);
+        REQUIRE(totals.peak_active == 1);
+        REQUIRE(matcher.States().empty());
+    }
+    {
+        const auto steps = KmpSteps(expr, value, {0, 0, 1}, {0, 0, 1});
+        PatternMatcher matcher({&steps});
+        const auto totals = RunSamples(matcher, expr, value, {0, 0, 0, 1});
+        REQUIRE(totals.started == 1);
+        REQUIRE(totals.completed == 1);
+        REQUIRE(totals.failed == 0);
+        REQUIRE(totals.peak_active == 1);
+        REQUIRE(matcher.States().empty());
+    }
+}
+
+TEST_CASE("KMP completion resets without reusing the completing sample", "[matcher][kmp]") {
+    ExprEngine expr;
+    XData value(8, XData::InOut);
+    const auto steps = KmpSteps(expr, value, {1, 1}, {0, 0});
+    PatternMatcher matcher({&steps});
+    const auto totals = RunSamples(matcher, expr, value, {1, 1, 1});
+    REQUIRE(totals.started == 2);
+    REQUIRE(totals.completed == 1);
+    REQUIRE(totals.failed == 0);
+    REQUIRE(totals.peak_active == 1);
+    REQUIRE(matcher.States().size() == 1);
+    REQUIRE(matcher.States().front().sequence_index == 1);
+}
+
+TEST_CASE("KMP mismatches distinguish partial fallback from failure", "[matcher][kmp]") {
+    ExprEngine expr;
+    XData value(8, XData::InOut);
+    {
+        const auto steps = KmpSteps(expr, value, {1, 2}, {0, 0});
+        PatternMatcher matcher({&steps});
+        const auto totals = RunSamples(matcher, expr, value, {1, 0});
+        REQUIRE(totals.started == 1);
+        REQUIRE(totals.completed == 0);
+        REQUIRE(totals.failed == 1);
+        REQUIRE(totals.peak_active == 1);
+        REQUIRE(matcher.States().empty());
+    }
+    {
+        const auto steps = KmpSteps(expr, value, {1, 1, 2}, {0, 0, 1});
+        PatternMatcher matcher({&steps});
+        const auto totals = RunSamples(matcher, expr, value, {1, 1, 1});
+        REQUIRE(totals.started == 1);
+        REQUIRE(totals.completed == 0);
+        REQUIRE(totals.failed == 0);
+        REQUIRE(totals.peak_active == 1);
+        REQUIRE(matcher.States().size() == 1);
+        REQUIRE(matcher.States().front().sequence_index == 2);
+    }
+}
+
+TEST_CASE("Adjacent Next sequences retain restart and overlap behavior", "[matcher]") {
+    ExprEngine expr;
+    XData value(8, XData::InOut);
+    {
+        const std::vector<XSequenceStep> steps = {
+            {XSequenceStepKind::Wait, EqValue(expr, value, 1)},
+            {XSequenceStepKind::Next, EqValue(expr, value, 1)},
+            {XSequenceStepKind::Next, EqValue(expr, value, 2)}};
+        PatternMatcher matcher({&steps});
+        const auto totals = RunSamples(matcher, expr, value, {1, 1, 1, 2, 1, 1, 2});
+        REQUIRE(totals.started == 2);
+        REQUIRE(totals.completed == 1);
+        REQUIRE(totals.failed == 1);
+    }
+    {
+        const std::vector<XSequenceStep> steps = {
+            {XSequenceStepKind::Wait, EqValue(expr, value, 1)},
+            {XSequenceStepKind::Next, EqValue(expr, value, 1)}};
+        PatternMatcher matcher({&steps});
+        const auto totals = RunSamples(matcher, expr, value, {1, 1, 1}, true);
+        REQUIRE(totals.completed == 2);
+        REQUIRE(totals.peak_active == 1);
+    }
+}
+
+TEST_CASE("Program validation constrains KMP sequences", "[matcher][kmp][validation]") {
+    ExprEngine expr;
+    const int root = expr.NewConst(1);
+    const auto valid_steps = std::vector<XSequenceStep>{
+        {XSequenceStepKind::Wait, root},
+        {XSequenceStepKind::KmpNext, root, 0}};
+    REQUIRE(detail::ProgramValidator::Validate(SequenceProgram(valid_steps, false), expr));
+
+    auto invalid = valid_steps;
+    invalid.front().kind = XSequenceStepKind::KmpNext;
+    REQUIRE_FALSE(detail::ProgramValidator::Validate(SequenceProgram(invalid, false), expr));
+
+    invalid = valid_steps;
+    invalid.back().minimum = 1;
+    REQUIRE_FALSE(detail::ProgramValidator::Validate(SequenceProgram(invalid, false), expr));
+
+    invalid = valid_steps;
+    invalid.back().maximum = 1;
+    REQUIRE_FALSE(detail::ProgramValidator::Validate(SequenceProgram(invalid, false), expr));
+
+    invalid = valid_steps;
+    invalid.back().cycles = 1;
+    REQUIRE_FALSE(detail::ProgramValidator::Validate(SequenceProgram(invalid, false), expr));
+
+    invalid = valid_steps;
+    invalid.push_back({XSequenceStepKind::Next, root});
+    REQUIRE_FALSE(detail::ProgramValidator::Validate(SequenceProgram(invalid, false), expr));
+
+    invalid = valid_steps;
+    invalid.front().cycles = 1;
+    REQUIRE_FALSE(detail::ProgramValidator::Validate(SequenceProgram(invalid, false), expr));
+
+    invalid = valid_steps;
+    invalid.back().kind = static_cast<XSequenceStepKind>(99);
+    REQUIRE_FALSE(detail::ProgramValidator::Validate(SequenceProgram(invalid, false), expr));
+
+    REQUIRE_FALSE(detail::ProgramValidator::Validate(SequenceProgram(valid_steps, true), expr));
+
+    const auto next_steps = std::vector<XSequenceStep>{
+        {XSequenceStepKind::Wait, root},
+        {XSequenceStepKind::Next, root}};
+    REQUIRE(detail::ProgramValidator::Validate(SequenceProgram(next_steps, false), expr));
+    REQUIRE(detail::ProgramValidator::Validate(SequenceProgram(next_steps, true), expr));
+}

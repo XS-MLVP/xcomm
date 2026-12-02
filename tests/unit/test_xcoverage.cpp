@@ -127,6 +127,40 @@ TEST_CASE("Coverage transitions overlap and have isolated registration history",
     REQUIRE(engine.Disarm(next));
 }
 
+TEST_CASE("Coverage transition bins run KMP sequences", "[xtrigger][coverage][kmp]") {
+    XClock clock([](bool) { return 0; });
+    XTriggerEngine engine(clock);
+    engine.AcquireClock();
+    XData value(8, XData::InOut);
+    auto eq = [&](uint64_t expected) {
+        return engine.ExprNewCompare(static_cast<int>(ExprOp::EQ),
+            engine.ExprNewSignal(&value), engine.ExprNewConst(expected));
+    };
+    XCoveragePoint point;
+    point.signal = &value;
+    XCoverageBin bin;
+    bin.program.kind = XTriggerProgramKind::Sequence;
+    bin.program.overlap = false;
+    bin.program.steps = {{XSequenceStepKind::Wait, eq(1)},
+                         {XSequenceStepKind::KmpNext, eq(2), 0},
+                         {XSequenceStepKind::KmpNext, eq(1), 0},
+                         {XSequenceStepKind::KmpNext, eq(2), 1},
+                         {XSequenceStepKind::KmpNext, eq(3), 2}};
+    auto handle = engine.ArmEdge(XPhase::RisingStable);
+    engine.AttachCoverage(handle, {point}, {bin}, -1, -1, true, 1024, false, 1, true);
+    for (unsigned sample : {1, 2, 1, 2, 1, 2, 3}) {
+        value = sample;
+        REQUIRE(engine.RunUntil(2).hits.empty());
+    }
+    const auto snapshot = engine.CoverageSnapshot(handle);
+    REQUIRE(snapshot.counters.back() == 1);
+    REQUIRE(snapshot.diagnostics[7] == 1);  // started
+    REQUIRE(snapshot.diagnostics[8] == 1);  // completed
+    REQUIRE(snapshot.diagnostics[9] == 0);  // failed
+    REQUIRE(snapshot.diagnostics[13] == 1); // peak_active
+    REQUIRE(engine.Disarm(handle));
+}
+
 TEST_CASE("Coverage rejects malformed descriptors without changing the watcher", "[xtrigger][coverage]") {
     XClock clock([](bool) { return 0; });
     XTriggerEngine engine(clock);
@@ -455,5 +489,10 @@ TEST_CASE("Trigger and coverage share program validation", "[coverage][trigger][
     bin.program.steps = invalid;
     bin.program.overlap = false;
     const auto handle = engine.ArmSample(XPhase::RisingStable);
+    REQUIRE_THROWS_AS(engine.AttachCoverage(handle, {point}, {bin}), std::invalid_argument);
+
+    bin.program.steps = {{XSequenceStepKind::Wait, root},
+                         {XSequenceStepKind::KmpNext, root, 0}};
+    bin.program.overlap = true;
     REQUIRE_THROWS_AS(engine.AttachCoverage(handle, {point}, {bin}), std::invalid_argument);
 }

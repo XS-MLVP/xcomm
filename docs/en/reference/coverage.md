@@ -64,7 +64,7 @@ finally:
 
 Within one Pattern point, identical roots/steps/transitions/mode/overlap/capacity can share matching execution. Terminal selection and bin kind do not prevent sharing. Sharing is determined by comparing descriptor fields. Different points and registrations retain independent histories.
 
-Simple Value bins evaluate on every eligible sample instead of counting Pattern Expr Enter events. Adjacent-transition Value bins support Wait/Next only; full Wait/Within/Hold/FSM programs use Pattern. Pattern does not support Default bins.
+Simple Value bins evaluate on every eligible sample instead of counting Pattern Expr Enter events. Adjacent-transition Value bins support Wait/Next/KmpNext only; full Wait/Within/Hold/FSM programs use Pattern. Pattern does not support Default bins.
 
 ## Management APIs
 
