@@ -21,9 +21,10 @@ with the ABI 5 `v1.5.0` SDK. Packed values explicitly interpret their own layout
 through `StructView()` / `ArrayView()` instead of automatically added `*_view`
 members. See [XData](xdata.md) for type metadata, ordinary bit offsets, and view indices.
 
-Release wheels target a CPython minor version and platform. The wheel matrix
-covers Linux x86-64, CPython 3.11/3.12, and GLIBC 2.17/2.28. See the installation
-guide for source builds and the C++ SDK.
+Release wheels target CPython 3.11–3.14 on Linux x86-64 (GLIBC 2.17/2.28) and
+ARM64 (GLIBC 2.28). When switching Python minor versions, install the matching
+`uc-xcomm` wheel and recompile Python DUTs. See the installation guide for
+source builds and the C++ SDK.
 
 Fixed multidimensional unpacked arrays use shared DPI or native-memory bindings.
 The DPI/native array paths target **Verilator 5.026 and newer**, with regression

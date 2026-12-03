@@ -6,7 +6,7 @@ The xspcomm Python version comes from this repository's vX.Y.Z tags. CMakeLists.
 
 1. Give each PR targeting master exactly one release:patch/minor/major label.
 2. After merge, Version policy calculates the version, tags the merged PR result on master and emits version-tagged.
-3. Release Python distributions validates the existing tag, builds one sdist and four Linux x86-64 wheels (GLIBC 2.17/2.28 × CPython 3.11/3.12), checks the installed bindings and C++ SDK, attaches all five files to a GitHub Release, then publishes them to PyPI.
+3. Release Python distributions validates the existing tag, builds one sdist and twelve Linux wheels (CPython 3.11–3.14 for x86-64 GLIBC 2.17/2.28 and ARM64 GLIBC 2.28), checks the installed bindings and C++ SDK, attaches the files to a GitHub Release, then publishes them to PyPI.
 
 Every labeled merged PR, including documentation-only changes, enters this flow. Direct pushes do not automatically create versions. Workflows alone do not block merges: configure Version policy / release-label and required wheel checks as required statuses, and require an up-to-date PR. Add merge_group support to checks before enabling merge queue.
 
@@ -30,11 +30,11 @@ Merging a correctly labeled PR preserves the existing automatic version-tag flow
 
 ## Build and validation policy
 
-`build-python.yml` is shared by PR CI and releases. It builds the sdist once, then builds every wheel from that archive without `.git`, using pinned manylinux image digests and the declared SWIG build dependency. `auditwheel repair` enforces the selected platform policy. Each repaired wheel is installed and checked inside the corresponding manylinux container, including a C++ client linked against the packaged public SDK. The SDK is also compiled and run with the Ubuntu host compiler to catch differences between the build toolchain and modern Picker/DUT toolchains. The release job requires all four wheel tags and exactly one sdist with matching versions before publishing.
+`build-python.yml` is shared by PR CI and releases. It builds the sdist once, then builds every wheel from that archive without `.git`, using native runners, pinned manylinux images and the declared SWIG build dependency. `auditwheel repair` enforces the selected platform policy. Each repaired wheel is installed and checked inside the corresponding manylinux container, including a C++ client linked against the packaged public SDK. The SDK is also compiled and run with the Ubuntu host compiler to catch differences between the build toolchain and modern Picker/DUT toolchains. The release job checks the full wheel matrix and exactly one sdist with matching versions before publishing.
 
 Both wheel baselines use libstdc++'s C++11 ABI (`_GLIBCXX_USE_CXX11_ABI=1`). The pinned manylinux2014 Devtoolset 10 header disables dual ABI even though its static runtime includes both implementations. A release-only preparation script enables those declarations in the disposable container, and the GLIBC 2.17 build links libstdc++ statically. GLIBC remains dynamic and is checked by auditwheel. This does not modify source-install toolchains or require users to compile with the old C++ ABI. Wheel tests exercise strings, containers, callbacks and exception propagation across the SDK boundary.
 
-`XSPCOMM_NATIVE` defaults to `ON` for local and pip source builds. The cibuildwheel configuration explicitly sets it `OFF` for distributed wheels. CI checks the actual compile commands (`-march=x86-64 -mtune=generic` for release wheels, `-march=native -mtune=native` for source installs) and requires coroutine support to remain enabled. CMake Release optimization is independent of this option. The source-install jobs test CPython 3.11 and 3.12 with the latest SWIG allowed by `swig>=4.2.1,<5`, without an additional SWIG version matrix or a system SWIG installation.
+`XSPCOMM_NATIVE` defaults to `ON` for local and pip source builds. The cibuildwheel configuration explicitly sets it `OFF` for distributed wheels. CI checks the actual compile commands (`-march=x86-64` or `-march=armv8-a` with `-mtune=generic` for release wheels, `-march=native -mtune=native` for source installs) and requires coroutine support. CMake Release optimization is independent of this option. The source-install jobs test CPython 3.11–3.14 with the latest SWIG allowed by `swig>=4.2.1,<5`.
 
 ## Local package checks
 

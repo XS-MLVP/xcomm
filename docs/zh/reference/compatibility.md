@@ -18,8 +18,9 @@ ABI 6 为 `XData` 增加共享类型和按需视图缓存，不能与 ABI 5 的 
 packed 值通过 `StructView()` / `ArrayView()` 显式解释自身布局；不再自动增加 `*_view`
 成员。类型信息、普通位索引和视图下标的区别见 [XData](xdata.md)。
 
-发布 wheel 按 CPython 小版本及平台构建，矩阵覆盖 Linux x86-64、CPython 3.11/3.12 和
-GLIBC 2.17/2.28。源码构建及 C++ SDK 用法见安装指南。
+发布 wheel 按 CPython 小版本及平台构建，覆盖 CPython 3.11–3.14、Linux x86-64
+（GLIBC 2.17/2.28）及 ARM64（GLIBC 2.28）。切换 Python 小版本时，重新安装匹配的
+`uc-xcomm` 并重新编译 Python DUT。源码构建及 C++ SDK 用法见安装指南。
 
 定长多维 unpacked 数组使用共享的 DPI 或原生内存绑定。DPI/native 数组路径面向
 **Verilator 5.026 及更新版本**，回归验证版本为 **5.026、5.048、5.052**。详见

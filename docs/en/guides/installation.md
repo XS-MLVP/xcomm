@@ -1,13 +1,13 @@
 # Install xcomm
 
-The Python distribution is `uc-xcomm`; import it as `xspcomm`. The release wheels target Linux x86-64, CPython 3.11 and 3.12, with both GLIBC 2.17 and 2.28 baselines. Each version also includes a source distribution (sdist). Other Python versions and platforms are not part of this wheel matrix.
+The Python distribution is `uc-xcomm`; import it as `xspcomm`. Release wheels target CPython 3.11–3.14 on Linux: x86-64 has GLIBC 2.17 and 2.28 baselines, and ARM64 (`aarch64`) has a GLIBC 2.28 baseline. Each version also includes a source distribution (sdist).
 
 ## Python wheel
 
 Install from [PyPI](https://pypi.org/project/uc-xcomm/) into the environment that will run the simulation:
 
 ```sh
-python3.12 -m venv .venv
+python3 -m venv .venv
 . .venv/bin/activate
 python -m pip install --upgrade pip
 python -m pip install uc-xcomm
@@ -17,7 +17,7 @@ python -c 'import xspcomm as xs; print(xs.version(), xs.abi_version())'
 
 The same wheels and sdist are attached to [GitHub Releases](https://github.com/XS-MLVP/xcomm/releases). Download a matching wheel and install it with `python -m pip install ./uc_xcomm-*.whl` if using GitHub assets. Pip selects a wheel matching the interpreter, architecture and GLIBC. Installing a wheel needs neither a compiler nor SWIG. xcomm does not include an RTL simulator.
 
-Official x86-64 wheels use `-march=x86-64 -mtune=generic`. The GLIBC baseline and CPU instruction set are independent compatibility requirements.
+Official wheels use `-mtune=generic`, with `-march=x86-64` for x86-64 and `-march=armv8-a` for ARM64. The GLIBC baseline and CPU instruction set are independent compatibility requirements.
 
 ## Compile during pip installation
 
@@ -48,6 +48,8 @@ cmake --build build --parallel 4
 ctest --test-dir build --output-on-failure
 PYTHONPATH=build/python python3 -c 'import xspcomm as xs; print(xs.abi_version())'
 ```
+
+If multiple Python versions are installed, activate the target venv or pass `-DPython3_EXECUTABLE=/path/to/python3` to CMake.
 
 Pass `-DXSPCOMM_NATIVE=OFF` to CMake for a portable CPU baseline, including cross-compilation. `BUILD_XSPCOMM_SWIG=python,java` selects two bindings; other languages require their own toolchains. See [language bindings](../reference/bindings.md).
 
