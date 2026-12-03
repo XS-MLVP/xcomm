@@ -20,6 +20,8 @@ license-files = ["LICENSE"]
 classifiers = [
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
     "Programming Language :: C++",
     "Operating System :: POSIX :: Linux",
 ]
@@ -31,7 +33,7 @@ Source = "https://github.com/XS-MLVP/xcomm"
 Issues = "https://github.com/XS-MLVP/xcomm/issues"
 
 [tool.cibuildwheel]
-build = ["cp311-manylinux_x86_64", "cp312-manylinux_x86_64"]
+build = ["cp31[1-4]-manylinux_x86_64", "cp31[1-4]-manylinux_aarch64"]
 build-frontend = "build"
 environment = { CMAKE_BUILD_PARALLEL_LEVEL = "4", CMAKE_GENERATOR = "Unix Makefiles", CXXFLAGS = "-D_GLIBCXX_USE_CXX11_ABI=1" }
 test-command = "python {project}/scripts/release/check_wheel.py --cxx11-abi=1"

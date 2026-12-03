@@ -16,11 +16,11 @@ def main():
     parser.add_argument("directory", type=Path)
     parser.add_argument("version", type=Version)
     args = parser.parse_args()
-    expected = {(python, policy) for python in ("cp311", "cp312")
-                for policy in ("manylinux_2_17_x86_64", "manylinux_2_28_x86_64")}
+    expected = {(python, policy) for python in ("cp311", "cp312", "cp313", "cp314")
+                for policy in ("manylinux_2_17_x86_64", "manylinux_2_28_x86_64", "manylinux_2_28_aarch64")}
     found = set()
     wheels = list(args.directory.glob("*.whl"))
-    assert len(wheels) == 4, wheels
+    assert len(wheels) == len(expected), wheels
     for wheel in wheels:
         name, version, _, tags = parse_wheel_filename(wheel.name)
         assert name == "uc-xcomm" and version == args.version, wheel
@@ -39,8 +39,8 @@ def main():
         metadata, = [member for member in archive.getmembers() if member.name.count("/") == 1
                      and member.name.endswith("/PKG-INFO")]
         assert Version(BytesParser().parsebytes(archive.extractfile(metadata).read())["Version"]) == args.version
-    assert len(list(args.directory.iterdir())) == 5, list(args.directory.iterdir())
-    print(f"Validated uc-xcomm {args.version}: four Linux wheels and one sdist")
+    assert len(list(args.directory.iterdir())) == len(expected) + 1, list(args.directory.iterdir())
+    print(f"Validated uc-xcomm {args.version}: {len(wheels)} Linux wheels and one sdist")
 
 
 if __name__ == "__main__":

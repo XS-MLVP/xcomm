@@ -6,7 +6,7 @@ xspcomm 的 Python 版本取自仓库 `vX.Y.Z` 标签；CMakeLists.txt 中单独
 
 1. 面向 master 的 PR 必须且只能带一个 `release:patch/minor/major` 标签。
 2. 合并后 Version policy 计算版本，在 master 上为合并结果打标签并发出 `version-tagged`。
-3. Release Python distributions 验证已有标签，构建一份源码包与四个 Linux x86-64 wheel（GLIBC 2.17/2.28 × CPython 3.11/3.12），检查安装后的绑定和 C++ SDK，将五个文件附到 GitHub Release，再发布到 PyPI。
+3. Release Python distributions 验证已有标签，构建一份源码包和十二个 Linux wheel（CPython 3.11–3.14 × x86-64 GLIBC 2.17/2.28、ARM64 GLIBC 2.28 三种平台），检查安装后的绑定和 C++ SDK，将产物附到 GitHub Release，再发布到 PyPI。
 
 文档修改也进入此流程。直接 push 不会自动创建版本。工作流本身不阻止合并：应配置 Version policy / release-label 及 wheel 检查为必要状态，并要求 PR 保持最新；启用 merge queue 前需补充 merge_group 检查。
 
@@ -30,11 +30,11 @@ PyPI 使用 GitHub OIDC 可信发布和 `pypi` 环境，首次发行前需完成
 
 ## 构建与验证策略
 
-PR CI 与发行共用 `build-python.yml`。先生成一份 sdist，再从不含 `.git` 的源码包构建全部 wheel；manylinux 镜像固定 digest，SWIG 由构建依赖提供。`auditwheel repair` 校验所选平台基线。修复后的 wheel 在对应 manylinux 容器中安装并运行 Python 检查，同时编译链接仅使用包内公开 SDK 的 C++ 客户端。同时使用 Ubuntu 宿主编译器编译运行 SDK 客户端，检查与现代 Picker/DUT 编译器的兼容性。发行前核对四种 wheel 标签、唯一源码包及其版本。
+PR CI 与发行共用 `build-python.yml`。先生成一份 sdist，再从不含 `.git` 的源码包构建全部 wheel；manylinux 镜像固定 digest，按架构使用原生运行器，SWIG 由构建依赖提供。`auditwheel repair` 校验所选平台基线。修复后的 wheel 在对应 manylinux 容器中安装并运行 Python 检查，同时编译链接仅使用包内公开 SDK 的 C++ 客户端。Ubuntu 宿主也会编译运行 SDK 客户端，检查与现代 Picker/DUT 编译器的兼容性。发行前核对完整的 wheel 矩阵、唯一源码包及其版本。
 
 两种 wheel 基线统一使用 libstdc++ 的 C++11 ABI（`_GLIBCXX_USE_CXX11_ABI=1`）。固定的 manylinux2014 Devtoolset 10 虽然在静态运行库中包含两种 ABI，实现声明却被配置头关闭；发行准备脚本仅在一次性容器中启用这些声明，GLIBC 2.17 构建静态链接 libstdc++。GLIBC 仍为动态链接，由 auditwheel 校验。源码安装的编译器不受影响，用户也无需改用旧 C++ ABI。wheel 测试覆盖跨 SDK 边界的字符串、容器、回调和异常传播。
 
-本地及 pip 源码构建默认 `XSPCOMM_NATIVE=ON`；cibuildwheel 配置显式关闭。CI 检查实际编译命令：发行包为 `-march=x86-64 -mtune=generic`，源码安装为 `-march=native -mtune=native`，并确认协程支持仍启用。CMake Release 优化与该开关独立。源码安装任务验证 CPython 3.11、3.12，使用 `swig>=4.2.1,<5` 范围内的最新版本，不额外增加 SWIG 版本矩阵，也不安装系统 SWIG。
+本地及 pip 源码构建默认 `XSPCOMM_NATIVE=ON`；cibuildwheel 配置显式关闭。CI 检查实际编译命令：发行包按架构使用 `-march=x86-64` 或 `-march=armv8-a`，统一用 `-mtune=generic`；源码安装为 `-march=native -mtune=native`。CI 也检查协程支持。CMake Release 优化与该开关独立。源码安装任务验证 CPython 3.11–3.14，使用 `swig>=4.2.1,<5` 范围内的最新版本。
 
 ## ABI、协议与安装边界
 

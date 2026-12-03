@@ -1,13 +1,13 @@
 # 安装 xcomm
 
-Python 发行包名是 `uc-xcomm`，导入名是 `xspcomm`。预编译包覆盖 Linux x86-64、CPython 3.11 和 3.12，分别提供 GLIBC 2.17 与 2.28 基线。每个版本还提供一份源码包（sdist）。其他 Python 版本和平台暂不在此 wheel 矩阵内。
+Python 发行包名是 `uc-xcomm`，导入名是 `xspcomm`。预编译包覆盖 Linux 上的 CPython 3.11–3.14：x86-64 提供 GLIBC 2.17 和 2.28 基线，ARM64（`aarch64`）提供 GLIBC 2.28 基线。每个版本还提供一份源码包（sdist）。
 
 ## Python wheel
 
 在实际运行仿真的 Python 环境中，从 [PyPI](https://pypi.org/project/uc-xcomm/) 安装：
 
 ```sh
-python3.12 -m venv .venv
+python3 -m venv .venv
 . .venv/bin/activate
 python -m pip install --upgrade pip
 python -m pip install uc-xcomm
@@ -17,7 +17,7 @@ python -c 'import xspcomm as xs; print(xs.version(), xs.abi_version())'
 
 相同的 wheel 和源码包也会附在 [GitHub Releases](https://github.com/XS-MLVP/xcomm/releases) 中；下载匹配的 wheel 后，可运行 `python -m pip install ./uc_xcomm-*.whl`。pip 根据解释器、架构和 GLIBC 选择 wheel。安装预编译包无需编译器或 SWIG。xcomm 本身不包含 RTL 仿真器。
 
-官方 x86-64 wheel 使用 `-march=x86-64 -mtune=generic`。GLIBC 基线和 CPU 指令集是两个独立的兼容性条件。
+官方 wheel 使用 `-mtune=generic`，x86-64 使用 `-march=x86-64`，ARM64 使用 `-march=armv8-a`。GLIBC 基线和 CPU 指令集是两个独立的兼容性条件。
 
 ## pip 源码编译安装
 
@@ -48,6 +48,8 @@ cmake --build build --parallel 4
 ctest --test-dir build --output-on-failure
 PYTHONPATH=build/python python3 -c 'import xspcomm as xs; print(xs.abi_version())'
 ```
+
+机器上有多个 Python 时，先激活目标虚拟环境，也可向 CMake 显式传入 `-DPython3_EXECUTABLE=/path/to/python3`。
 
 CMake 传入 `-DXSPCOMM_NATIVE=OFF` 可使用通用 CPU 基线，交叉编译也应关闭 native。`BUILD_XSPCOMM_SWIG=python,java` 可选择两种绑定；其他语言还需自己的工具链。参见[语言绑定](../reference/bindings.md)。
 

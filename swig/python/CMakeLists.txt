@@ -1,5 +1,13 @@
-# Include python
-find_package(Python3 REQUIRED COMPONENTS Development.Module)
+# Match the extension headers to the interpreter used for native builds.
+if(CMAKE_CROSSCOMPILING)
+    find_package(Python3 REQUIRED COMPONENTS Development.Module)
+else()
+    if(NOT DEFINED Python3_EXECUTABLE AND NOT Python3_FIND_VIRTUALENV STREQUAL "STANDARD"
+       AND IS_ABSOLUTE "$ENV{VIRTUAL_ENV}" AND EXISTS "$ENV{VIRTUAL_ENV}/bin/python3")
+        set(Python3_EXECUTABLE "$ENV{VIRTUAL_ENV}/bin/python3")
+    endif()
+    find_package(Python3 REQUIRED COMPONENTS Interpreter Development.Module)
+endif()
 
 # Include headers
 set(SWIG_OUTFILE_DIR ${CMAKE_CURRENT_BINARY_DIR}/_pyswig)
@@ -51,7 +59,9 @@ target_include_directories(pyxspcomm PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 # set buld output directory
 set(XCOMM_LIB_DIR ${CMAKE_LIBRARY_OUTPUT_DIRECTORY}/../python/xspcomm)
 if(BUILD_TESTING)
-    find_package(Python3 REQUIRED COMPONENTS Interpreter)
+    if(CMAKE_CROSSCOMPILING)
+        find_package(Python3 REQUIRED COMPONENTS Interpreter)
+    endif()
     configure_file(${PROJECT_SOURCE_DIR}/tests/bindings/python/test_xdata_value.py
         ${CMAKE_CURRENT_BINARY_DIR}/test_xdata_value.py COPYONLY)
     add_test(NAME test_xdata_value_python

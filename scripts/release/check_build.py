@@ -4,6 +4,7 @@
 import argparse
 import json
 from pathlib import Path
+import platform
 import shlex
 
 
@@ -15,8 +16,11 @@ def main():
     databases = list(args.build.rglob("compile_commands.json"))
     if not databases:
         raise SystemExit(f"No compile_commands.json under {args.build}")
-    expected_arch = "-march=x86-64" if args.portable else "-march=native"
-    expected_tune = "-mtune=generic" if args.portable else "-mtune=native"
+    if args.portable:
+        baseline = {"x86_64": "x86-64", "aarch64": "armv8-a"}[platform.machine()]
+        expected_arch, expected_tune = f"-march={baseline}", "-mtune=generic"
+    else:
+        expected_arch, expected_tune = "-march=native", "-mtune=native"
     for database in databases:
         config = database.parent / "generated/xspcomm/xconfig.h"
         assert "#define ENABLE_XCOROUTINE true" in config.read_text(), config
